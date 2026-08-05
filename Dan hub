@@ -1,47 +1,228 @@
 -- ==========================================
--- 🔑 DAN HUB : KEY SYSTEM & LOADER 🔑
+-- 🔑 FAY HUB : KEY SYSTEM & LOADER 🔑
 -- ==========================================
 
 local CoreGui = game:GetService("CoreGui")
 
 -- ลบหน้าต่างคีย์เก่าออกถ้ารันซ้ำ
-if CoreGui:FindFirstChild("DanHubKeySystem") then
-    CoreGui.DanHubKeySystem:Destroy()
+if CoreGui:FindFirstChild("FayHubKeySystem") then
+    CoreGui.FayHubKeySystem:Destroy()
 end
 
 -- 🔐 ตั้งค่าคีย์ของคุณตรงนี้
-local CorrectKey = "danhub"
+local CorrectKey = "fayhub"
 
 -- ==========================================
--- 🔽 เอาสคริปต์ตัวเต็มมาวางในนี้ (สามารถกดพับ/ย่อโค้ดตรงนี้ได้เลย) 🔽
+-- 🔽 สคริปต์หลัก ( Fluent UI + Multi Fling )
 -- ==========================================
 local function RunMainScript()
-    
-    -- =================== วางสคริปต์ตัวเต็มด้านล่างนี้ ===================
-    print("รหัสถูกต้อง! กำลังโหลด Dan Hub...")
-    
-    -- ตัวอย่างการแจ้งเตือนเมื่อคีย์ถูก (ลบและใส่สคริปต์ของคุณแทนได้เลย)
-    game.StarterGui:SetCore("SendNotification", {
-        Title = "🛡️ DAN HUB",
-        Text = "ยืนยันคีย์สำเร็จ! ยินดีต้อนรับ",
-        Duration = 3
+    print("รหัสถูกต้อง! กำลังโหลด Fay Hub...")
+
+    -- โหลด Fluent UI Library
+    local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
+
+    local Window = Fluent:CreateWindow({
+        Title = "Fay Hub | Multi-Fling",
+        SubTitle = "by Fay",
+        TabWidth = 160,
+        Size = UDim2.fromOffset(580, 460),
+        Acrylic = true,
+        Theme = "Dark"
     })
-    
-    -- (เอาสคริปต์ Dan Hub UI แบบลอยที่คุณมี มาวางทับตรงนี้ได้เลยครับ)
-    
-    -- =================== สิ้นสุดสคริปต์ตัวเต็ม ===================
 
+    local Tabs = {
+        FlingTab = Window:AddTab({ Title = "Multi Fling", Icon = "user-x" })
+    }
+
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+
+    -- ตัวแปร Fling System
+    local SelectedTargets = {}
+    local FlingActive = false
+    getgenv().OldPos = nil
+    getgenv().FPDH = workspace.FallenPartsDestroyHeight
+
+    -- ฟังก์ชันค้นหารายชื่อผู้เล่นสำหรับ Dropdown
+    local function GetPlayerList()
+        local list = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                table.insert(list, p.Name)
+            end
+        end
+        return list
+    end
+
+    -- ฟังก์ชัน Fling (SkidFling Mechanism)
+    local function SkidFling(TargetPlayer)
+        local Character = LocalPlayer.Character
+        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+        local RootPart = Humanoid and Humanoid.RootPart
+        local TCharacter = TargetPlayer.Character
+        if not TCharacter then return end
+
+        local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+        local TRootPart = THumanoid and THumanoid.RootPart
+        local THead = TCharacter:FindFirstChild("Head")
+        local Accessory = TCharacter:FindFirstChildOfClass("Accessory")
+        local Handle = Accessory and Accessory:FindFirstChild("Handle")
+
+        if Character and Humanoid and RootPart then
+            if RootPart.Velocity.Magnitude < 50 then
+                getgenv().OldPos = RootPart.CFrame
+            end
+
+            if THumanoid and THumanoid.Sit then
+                return Fluent:Notify({ Title = "Warning", Content = TargetPlayer.Name .. " is sitting", Duration = 2 })
+            end
+
+            if THead then
+                workspace.CurrentCamera.CameraSubject = THead
+            elseif Handle then
+                workspace.CurrentCamera.CameraSubject = Handle
+            elseif THumanoid and TRootPart then
+                workspace.CurrentCamera.CameraSubject = THumanoid
+            end
+
+            if not TCharacter:FindFirstChildWhichIsA("BasePart") then return end
+
+            local FPos = function(BasePart, Pos, Ang)
+                RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+                Character:SetPrimaryPartCFrame(CFrame.new(BasePart.Position) * Pos * Ang)
+                RootPart.Velocity = Vector3.new(9e7, 9e7 * 10, 9e7)
+                RootPart.RotVelocity = Vector3.new(9e8, 9e8, 9e8)
+            end
+
+            local SFBasePart = function(BasePart)
+                local TimeToWait = 2
+                local Time = tick()
+                local Angle = 0
+                repeat
+                    if RootPart and THumanoid then
+                        if BasePart.Velocity.Magnitude < 50 then
+                            Angle = Angle + 100
+                            FPos(BasePart, CFrame.new(0, 1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                            task.wait()
+                            FPos(BasePart, CFrame.new(0, -1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                            task.wait()
+                        else
+                            FPos(BasePart, CFrame.new(0, 1.5, THumanoid.WalkSpeed), CFrame.Angles(math.rad(90), 0, 0))
+                            task.wait()
+                            FPos(BasePart, CFrame.new(0, -1.5, -THumanoid.WalkSpeed), CFrame.Angles(0, 0, 0))
+                            task.wait()
+                        end
+                    end
+                until Time + TimeToWait < tick() or not FlingActive
+            end
+
+            workspace.FallenPartsDestroyHeight = 0/0
+            local BV = Instance.new("BodyVelocity")
+            BV.Parent = RootPart
+            BV.Velocity = Vector3.new(0, 0, 0)
+            BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+
+            Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+            if TRootPart then
+                SFBasePart(TRootPart)
+            elseif THead then
+                SFBasePart(THead)
+            elseif Handle then
+                SFBasePart(Handle)
+            end
+
+            BV:Destroy()
+            Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+            workspace.CurrentCamera.CameraSubject = Humanoid
+
+            if getgenv().OldPos then
+                repeat
+                    RootPart.CFrame = getgenv().OldPos * CFrame.new(0, .5, 0)
+                    Character:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, .5, 0))
+                    Humanoid:ChangeState("GettingUp")
+                    for _, part in pairs(Character:GetChildren()) do
+                        if part:IsA("BasePart") then
+                            part.Velocity, part.RotVelocity = Vector3.new(), Vector3.new()
+                        end
+                    end
+                    task.wait()
+                until (RootPart.Position - getgenv().OldPos.p).Magnitude < 25
+                workspace.FallenPartsDestroyHeight = getgenv().FPDH
+            end
+        end
+    end
+
+    -- ===== UI Controls =====
+    local TargetDropdown = Tabs.FlingTab:AddDropdown("TargetSelect", {
+        Title = "Select Targets",
+        Values = GetPlayerList(),
+        Multi = true,
+        Default = {},
+        Callback = function(Value)
+            SelectedTargets = Value
+        end
+    })
+
+    Tabs.FlingTab:AddButton({
+        Title = "Refresh Player List",
+        Callback = function()
+            TargetDropdown:SetValues(GetPlayerList())
+        end
+    })
+
+    Tabs.FlingTab:AddButton({
+        Title = "START FLING",
+        Callback = function()
+            if FlingActive then return end
+            
+            local targetCount = 0
+            for _, _ in pairs(SelectedTargets) do targetCount = targetCount + 1 end
+
+            if targetCount == 0 then
+                return Fluent:Notify({ Title = "Error", Content = "ไม่ได้เลือกเป้าหมาย!", Duration = 3 })
+            end
+
+            FlingActive = true
+            Fluent:Notify({ Title = "Started", Content = "กำลังเริ่ม Fling...", Duration = 3 })
+
+            task.spawn(function()
+                while FlingActive do
+                    for name, selected in pairs(SelectedTargets) do
+                        if selected then
+                            local plr = Players:FindFirstChild(name)
+                            if plr and FlingActive then
+                                SkidFling(plr)
+                                task.wait(0.1)
+                            end
+                        end
+                    end
+                    task.wait(0.5)
+                end
+            end)
+        end
+    })
+
+    Tabs.FlingTab:AddButton({
+        Title = "STOP FLING",
+        Callback = function()
+            FlingActive = false
+            Fluent:Notify({ Title = "Stopped", Content = "หยุดการทำงาน Fling เรียบร้อย!", Duration = 3 })
+        end
+    })
+
+    -- อัปเดตรายชื่ออัตโนมัติเมื่อมีคน เข้า/ออก เกม
+    Players.PlayerAdded:Connect(function() TargetDropdown:SetValues(GetPlayerList()) end)
+    Players.PlayerRemoving:Connect(function() TargetDropdown:SetValues(GetPlayerList()) end)
+
+    Fluent:Notify({ Title = "🛡️ FAY HUB", Content = "ยืนยันคีย์สำเร็จ! ยินดีต้อนรับ", Duration = 3 })
 end
--- ==========================================
--- 🔼 สิ้นสุดการซ่อนสคริปต์ 🔼
--- ==========================================
-
 
 -- ==========================================
--- 🎨 สร้าง UI ระบบใส่คีย์ (Key System)
+-- 🎨 UI ระบบใส่คีย์ (Key System)
 -- ==========================================
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "DanHubKeySystem"
+ScreenGui.Name = "FayHubKeySystem"
 ScreenGui.Parent = CoreGui
 
 local KeyFrame = Instance.new("Frame")
@@ -51,7 +232,7 @@ KeyFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 KeyFrame.BorderSizePixel = 0
 KeyFrame.Parent = ScreenGui
 KeyFrame.Active = true
-KeyFrame.Draggable = true -- ลากหน้าต่างใส่คีย์ได้
+KeyFrame.Draggable = true
 
 local UICorner = Instance.new("UICorner")
 UICorner.CornerRadius = UDim.new(0, 10)
@@ -60,7 +241,7 @@ UICorner.Parent = KeyFrame
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, 0, 0, 40)
 Title.BackgroundTransparency = 1
-Title.Text = "🛡️ DAN HUB | ล็อกอิน"
+Title.Text = "🛡️ FAY HUB | ล็อกอิน"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.TextSize = 18
 Title.Font = Enum.Font.GothamBold
@@ -95,19 +276,12 @@ local BtnCorner = Instance.new("UICorner")
 BtnCorner.CornerRadius = UDim.new(0, 5)
 BtnCorner.Parent = SubmitBtn
 
--- ==========================================
--- ⚙️ ระบบเช็คคีย์
--- ==========================================
 SubmitBtn.MouseButton1Click:Connect(function()
     if KeyInput.Text == CorrectKey then
         SubmitBtn.Text = "✅ ถูกต้อง!"
         SubmitBtn.BackgroundColor3 = Color3.fromRGB(40, 167, 69)
         task.wait(0.5)
-        
-        -- ปิดหน้าต่างใส่คีย์
         ScreenGui:Destroy()
-        
-        -- เรียกใช้งานสคริปต์ตัวเต็มที่ซ่อนไว้
         RunMainScript()
     else
         SubmitBtn.Text = "❌ Key ไม่ถูกต้อง!"
